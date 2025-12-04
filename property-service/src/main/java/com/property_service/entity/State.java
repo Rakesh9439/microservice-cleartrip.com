@@ -1,10 +1,20 @@
 package com.property_service.entity;
 
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import jakarta.persistence.*;
 
 import java.util.ArrayList;
 import java.util.List;
 
+
+@JsonIdentityInfo(
+        generator = ObjectIdGenerators.PropertyGenerator.class,
+        property = "id"
+)
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 @Entity
 @Table(
         name = "states",
@@ -24,10 +34,12 @@ public class State {
     // ---------- MANY STATES BELONG TO ONE COUNTRY ----------
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "country_id", nullable = false)
+    @JsonManagedReference
     private Country country;
 
     // ---------- ONE STATE HAS MANY CITIES ----------
     @OneToMany(mappedBy = "state", cascade = CascadeType.ALL)
+    @JsonManagedReference
     private List<City> cities = new ArrayList<>();
 
     public long getId() {

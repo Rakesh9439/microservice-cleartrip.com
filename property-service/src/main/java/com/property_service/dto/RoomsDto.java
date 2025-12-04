@@ -7,24 +7,15 @@ import jakarta.persistence.*;
 
 public class RoomsDto {
 
-    private long id;
-
+    private Long id;
     private String roomType;
-
     private double basePrice;
 
-    // OPTIONAL fields (use if needed)
-    // private Integer maxGuests;
-    // private Integer beds;
-
-    private Property property;
-
-
-    public long getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(long id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
@@ -42,13 +33,5 @@ public class RoomsDto {
 
     public void setBasePrice(double basePrice) {
         this.basePrice = basePrice;
-    }
-
-    public Property getProperty() {
-        return property;
-    }
-
-    public void setProperty(Property property) {
-        this.property = property;
     }
 }

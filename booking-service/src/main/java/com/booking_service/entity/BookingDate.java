@@ -6,17 +6,25 @@ import java.time.LocalDate;
 
 
 @Entity
-@Table(name = "booking_dates")
+@Table(
+        name = "booking_dates",
+        uniqueConstraints = {
+                @UniqueConstraint(columnNames = {"booking_id", "date"})
+        }
+)
+
 public class BookingDate {
+
 
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
     private LocalDate date;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "booking_id", nullable = false)
     private Bookings booking;
 
@@ -45,3 +53,6 @@ public class BookingDate {
         this.booking = booking;
     }
 }
+
+
+

@@ -1,121 +1,159 @@
 package com.booking_service.service.impl;
 
 import com.booking_service.clients.PropertyClient;
-import com.booking_service.dto.BookingDto;
-import com.booking_service.dto.BookingResponse;
+import com.booking_service.constants.BookingStatus;
+import com.booking_service.dto.BookingRequestDto;
+import com.booking_service.dto.BookingResponseDto;
 import com.booking_service.entity.BookingDate;
 import com.booking_service.entity.Bookings;
+import com.booking_service.entity.RoomAvailability;
 import com.booking_service.repository.BookingDateRepository;
 import com.booking_service.repository.BookingsRepository;
+import com.booking_service.repository.RoomAvailabilityRepository;
 import com.booking_service.service.BookingService;
 import com.property_service.dto.APIResponse;
-import com.property_service.dto.PropertyDto;
 import com.property_service.dto.PropertyResponseDto;
+import com.property_service.dto.RoomResponseDto;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
-
 
 @Service
 public class BookingServiceImpl implements BookingService {
 
     private BookingsRepository bookingsRepository;
     private BookingDateRepository bookingDateRepository;
-
+    private RoomAvailabilityRepository roomAvailabilityRepository;
     private PropertyClient propertyClient;
 
-    public BookingServiceImpl(BookingsRepository bookingsRepository, BookingDateRepository bookingDateRepository, PropertyClient propertyClient) {
+    public BookingServiceImpl(
+            BookingsRepository bookingsRepository,
+            BookingDateRepository bookingDateRepository,
+            RoomAvailabilityRepository roomAvailabilityRepository,
+            PropertyClient propertyClient) {
         this.bookingsRepository = bookingsRepository;
         this.bookingDateRepository = bookingDateRepository;
+        this.roomAvailabilityRepository = roomAvailabilityRepository;
         this.propertyClient = propertyClient;
     }
 
     @Override
-    public APIResponse<?> createBooking(BookingDto bookingDto) {
+    public APIResponse<BookingResponseDto> createBooking(BookingRequestDto request) {
+        // Response wrapper
+        APIResponse<BookingResponseDto> response = new APIResponse<>();
 
-        // 1. Fetch property details
-        var res = propertyClient.getPropertyById(bookingDto.getPropertyId());
-        if (res == null || res.getData() == null) {
+        // 1️⃣ Fetch property details from PROPERTY-SERVICE
+        APIResponse<PropertyResponseDto> pResponse =
+                propertyClient.getPropertyById(request.getPropertyId());
 
-            APIResponse<Object> response = new APIResponse<>();
-            response.setMessage("Property not found");
-            response.setStatus(400);
-            response.setData(null);
+        if (pResponse == null || pResponse.getData() == null) {
+            response.setMessage("Property not found with ID: " + request.getPropertyId());
+            response.setStatus(404);
             return response;
         }
 
-        PropertyResponseDto propertyResponseDto = res.getData();
+        PropertyResponseDto property = pResponse.getData();
 
-        // ========= 2. Validate Dates =========
-        if (bookingDto.getCheckInDate() == null || bookingDto.getCheckOutDate() == null) {
+        // 2️⃣ Verify room belongs to the property
+        RoomResponseDto selectedRoom = property.getRooms()
+                .stream()
+                .filter(r -> r.getId() == request.getRoomId())
+                .findFirst()
+                .orElse(null);
 
-            APIResponse<Object> response = new APIResponse<>();
-            response.setMessage("Check-in and Check-out dates are required !");
+        if (selectedRoom == null) {
+            response.setMessage("Room " + request.getRoomId() +
+                    " does not belong to Property " + request.getPropertyId());
             response.setStatus(400);
-            response.setData(null);
             return response;
         }
 
-        long nights = ChronoUnit.DAYS.between(
-                bookingDto.getCheckInDate(),
-                bookingDto.getCheckOutDate()
-        );
+        LocalDate checkIn = request.getCheckInDate();
+        LocalDate checkOut = request.getCheckOutDate();
+        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
 
         if (nights <= 0) {
-            APIResponse<Object> response = new APIResponse<>();
-            response.setMessage("Invalid dates! Check-out must be after Check-in.");
+            response.setMessage("Invalid check-in/check-out dates!");
             response.setStatus(400);
-            response.setData(null);
             return response;
         }
 
-        // ========= 3. Calculate Price =========
-        double perNight = bookingDto.getPerNightPrice();
-        double totalPrice = perNight * nights;
+        double perNightPrice = 0;
 
-        // ========= 4. Create Booking =========
+        // 3️⃣ Check availability for all dates
+        for (LocalDate date = checkIn; date.isBefore(checkOut); date = date.plusDays(1)) {
+
+            RoomAvailability av =
+                    roomAvailabilityRepository.findByRoomIdAndAvailableDate(request.getRoomId(), date);
+
+            if (av == null || av.getAvailableCount() <= 0) {
+                response.setMessage("Room not available on: " + date);
+                response.setStatus(400);
+                return response;
+            }
+
+            perNightPrice = av.getPrice();
+        }
+
+        double totalPrice = perNightPrice * nights;
+
+        // 4️⃣ Save main booking details
         Bookings booking = new Bookings();
-        booking.setPropertyId(bookingDto.getPropertyId());
-        booking.setRoomId(bookingDto.getRoomId());
-
-        booking.setName(bookingDto.getName());
-        booking.setEmail(bookingDto.getEmail());
-        booking.setMobile(bookingDto.getMobile());
-
-        booking.setCheckInDate(bookingDto.getCheckInDate());
-        booking.setCheckOutDate(bookingDto.getCheckOutDate());
-
-        booking.setPerNightPrice(perNight);
+        booking.setPropertyId(request.getPropertyId());
+        booking.setRoomId(request.getRoomId());
+        booking.setName(request.getName());
+        booking.setEmail(request.getEmail());
+        booking.setMobile(request.getMobile());
+        booking.setCheckInDate(checkIn);
+        booking.setCheckOutDate(checkOut);
+        booking.setPerNightPrice(perNightPrice);
         booking.setTotalNights((int) nights);
         booking.setTotalPrice(totalPrice);
-        booking.setStatus("PENDING_PAYMENT");
+        booking.setStatus(BookingStatus.CONFIRMED);
 
         Bookings savedBooking = bookingsRepository.save(booking);
 
-        // ========= 5. Save All Dates =========
-        List<BookingDate> list = new ArrayList<>();
+        // 5️⃣ Save each booked date + reduce availability
+        for (LocalDate date = checkIn; date.isBefore(checkOut); date = date.plusDays(1)) {
 
-        if (bookingDto.getDates() != null) {
-            for (LocalDate d : bookingDto.getDates()) {
-                BookingDate bd = new BookingDate();
-                bd.setBooking(savedBooking);
-                bd.setDate(d);
-                list.add(bd);
-            }
-            bookingDateRepository.saveAll(list);
+            BookingDate bd = new BookingDate();
+            bd.setBooking(savedBooking);
+            bd.setDate(date);
+            bookingDateRepository.save(bd);
+
+            RoomAvailability av =
+                    roomAvailabilityRepository.findByRoomIdAndAvailableDate(request.getRoomId(), date);
+
+            av.setAvailableCount(av.getAvailableCount() - 1);
+            roomAvailabilityRepository.save(av);
         }
 
-        // ========= 6. Final Combined Response =========
-        BookingResponse fullResponse = new BookingResponse(savedBooking, propertyResponseDto);
+        // 6️⃣ Build Booking Response DTO (with property + room details)
+        BookingResponseDto dto = new BookingResponseDto();
+        dto.setBookingId(savedBooking.getId());
+        dto.setPropertyId(savedBooking.getPropertyId());
+        dto.setRoomId(savedBooking.getRoomId());
 
-        APIResponse<BookingResponse> response = new APIResponse<>();
-        response.setMessage("Booking created Successfully!");
-        response.setStatus(200);
-        response.setData(fullResponse);   // ✔ FIX: send full response
+        dto.setProperty(property);      // full property details
+        dto.setRoom(selectedRoom);      // full selected room details
+
+        dto.setName(savedBooking.getName());
+        dto.setEmail(savedBooking.getEmail());
+        dto.setMobile(savedBooking.getMobile());
+        dto.setCheckInDate(savedBooking.getCheckInDate());
+        dto.setCheckOutDate(savedBooking.getCheckOutDate());
+        dto.setPerNightPrice(perNightPrice);
+        dto.setTotalNights(savedBooking.getTotalNights());
+        dto.setTotalPrice(totalPrice);
+        dto.setStatus(savedBooking.getStatus().name());
+
+        // 7️⃣ Return final response
+        response.setMessage("Booking confirmed successfully!");
+        response.setStatus(201);
+        response.setData(dto);
 
         return response;
     }
+
 }

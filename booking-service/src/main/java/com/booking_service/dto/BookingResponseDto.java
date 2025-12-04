@@ -1,12 +1,20 @@
 package com.booking_service.dto;
 
-import java.time.LocalDate;
-import java.util.List;
+import com.property_service.dto.PropertyResponseDto;
+import com.property_service.dto.RoomResponseDto;
 
-public class BookingDto {
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+public class BookingResponseDto {
+
+    private Long bookingId;
 
     private Long propertyId;
     private Long roomId;
+
+    private PropertyResponseDto property;  // 🔥 ADD
+    private RoomResponseDto room;          // 🔥 ADD
 
     private String name;
     private String email;
@@ -15,13 +23,27 @@ public class BookingDto {
     private LocalDate checkInDate;
     private LocalDate checkOutDate;
 
-    private List<LocalDate> dates;
+    private int roomsBooked;
 
     private double perNightPrice;
     private int totalNights;
     private double totalPrice;
 
+    private LocalDateTime bookingDate;
+
+    private String paymentId;
     private String status;
+
+    // Getters & Setters...
+
+
+    public Long getBookingId() {
+        return bookingId;
+    }
+
+    public void setBookingId(Long bookingId) {
+        this.bookingId = bookingId;
+    }
 
     public Long getPropertyId() {
         return propertyId;
@@ -79,12 +101,12 @@ public class BookingDto {
         this.checkOutDate = checkOutDate;
     }
 
-    public List<LocalDate> getDates() {
-        return dates;
+    public int getRoomsBooked() {
+        return roomsBooked;
     }
 
-    public void setDates(List<LocalDate> dates) {
-        this.dates = dates;
+    public void setRoomsBooked(int roomsBooked) {
+        this.roomsBooked = roomsBooked;
     }
 
     public double getPerNightPrice() {
@@ -111,11 +133,44 @@ public class BookingDto {
         this.totalPrice = totalPrice;
     }
 
+    public LocalDateTime getBookingDate() {
+        return bookingDate;
+    }
+
+    public void setBookingDate(LocalDateTime bookingDate) {
+        this.bookingDate = bookingDate;
+    }
+
+    public String getPaymentId() {
+        return paymentId;
+    }
+
+    public void setPaymentId(String paymentId) {
+        this.paymentId = paymentId;
+    }
+
     public String getStatus() {
         return status;
     }
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+
+    public PropertyResponseDto getProperty() {
+        return property;
+    }
+
+    public void setProperty(PropertyResponseDto property) {
+        this.property = property;
+    }
+
+    public RoomResponseDto getRoom() {
+        return room;
+    }
+
+    public void setRoom(RoomResponseDto room) {
+        this.room = room;
     }
 }

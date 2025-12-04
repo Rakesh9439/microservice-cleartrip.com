@@ -29,11 +29,10 @@ public class PropertyDto {
     private int numberOfBathrooms;
     private int numberOfGuestAllowed;
 
-    private Long countryId;
-    private Long stateId;
-    private Long cityId;
-    private Long areaId;
-
+    private String countryName;
+    private String stateName;
+    private String cityName;
+    private String areaName;
 
     public Long getId() {
         return id;
@@ -99,35 +98,35 @@ public class PropertyDto {
         this.numberOfGuestAllowed = numberOfGuestAllowed;
     }
 
-    public Long getCountryId() {
-        return countryId;
+    public String getCountryName() {
+        return countryName;
     }
 
-    public void setCountryId(Long countryId) {
-        this.countryId = countryId;
+    public void setCountryName(String countryName) {
+        this.countryName = countryName;
     }
 
-    public Long getStateId() {
-        return stateId;
+    public String getStateName() {
+        return stateName;
     }
 
-    public void setStateId(Long stateId) {
-        this.stateId = stateId;
+    public void setStateName(String stateName) {
+        this.stateName = stateName;
     }
 
-    public Long getCityId() {
-        return cityId;
+    public String getCityName() {
+        return cityName;
     }
 
-    public void setCityId(Long cityId) {
-        this.cityId = cityId;
+    public void setCityName(String cityName) {
+        this.cityName = cityName;
     }
 
-    public Long getAreaId() {
-        return areaId;
+    public String getAreaName() {
+        return areaName;
     }
 
-    public void setAreaId(Long areaId) {
-        this.areaId = areaId;
+    public void setAreaName(String areaName) {
+        this.areaName = areaName;
     }
 }

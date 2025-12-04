@@ -1,13 +1,13 @@
 package com.property_service.service.impl;
 
-import com.property_service.dto.APIResponse;
-import com.property_service.dto.LocationResponseDto;
-import com.property_service.dto.PropertyDto;
-import com.property_service.dto.PropertyResponseDto;
+import com.property_service.dto.*;
 import com.property_service.entity.*;
 import com.property_service.repository.*;
 import com.property_service.service.PropertyService;
 import org.springframework.stereotype.Service;
+import com.property_service.entity.Rooms;
+import com.property_service.dto.PropertyResponseDto;
+
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,12 +24,15 @@ public class PropertyServiceImpl implements PropertyService {
 
     private AreaRepository areaRepository;
 
-    public PropertyServiceImpl(PropertyRepository propertyRepository, StateRepository stateRepository, CountryRepository countryRepository, CityRepository cityRepository, AreaRepository areaRepository) {
+    private RoomsRepository roomsRepository;
+
+    public PropertyServiceImpl(PropertyRepository propertyRepository, StateRepository stateRepository, CountryRepository countryRepository, CityRepository cityRepository, AreaRepository areaRepository, RoomsRepository roomsRepository) {
         this.propertyRepository = propertyRepository;
         this.stateRepository = stateRepository;
         this.countryRepository = countryRepository;
         this.cityRepository = cityRepository;
         this.areaRepository = areaRepository;
+        this.roomsRepository = roomsRepository;
     }
 
     @Override
@@ -38,53 +41,49 @@ public class PropertyServiceImpl implements PropertyService {
 
         APIResponse<PropertyDto> response = new APIResponse<>();
 
-
         try {
-            // --------- Check if property already exists ---------
-            boolean exists = propertyRepository.existsByNameAndArea_Id(
-                    propertyDto.getName(), propertyDto.getAreaId());
 
-            if (exists) {
-                response.setStatus(400);
-                response.setMessage("Property with same name already exists in this area!");
-                response.setData(null);
-                return response;
-            }
+            // 1️⃣ Get Country
+            Country country = countryRepository.findByName(propertyDto.getCountryName())
+                    .orElse(null);
 
-            // --------- Validate Location ---------
-            Country country = countryRepository.findById(propertyDto.getCountryId()).orElse(null);
             if (country == null) {
                 response.setStatus(404);
-                response.setMessage("Country not found with ID: " + propertyDto.getCountryId());
-                response.setData(null);
+                response.setMessage("Country not found: " + propertyDto.getCountryName());
                 return response;
             }
 
-            State state = stateRepository.findById(propertyDto.getStateId()).orElse(null);
+            // 2️⃣ Get State
+            State state = stateRepository.findByNameAndCountry_Name(propertyDto.getStateName(), propertyDto.getCountryName())
+                    .orElse(null);
+
             if (state == null) {
                 response.setStatus(404);
-                response.setMessage("State not found with ID: " + propertyDto.getStateId());
-                response.setData(null);
+                response.setMessage("State not found: " + propertyDto.getStateName());
                 return response;
             }
 
-            City city = cityRepository.findById(propertyDto.getCityId()).orElse(null);
+            // 3️⃣ Get City
+            City city = cityRepository.findByNameAndState_Name(propertyDto.getCityName(), propertyDto.getStateName())
+                    .orElse(null);
+
             if (city == null) {
                 response.setStatus(404);
-                response.setMessage("City not found with ID: " + propertyDto.getCityId());
-                response.setData(null);
+                response.setMessage("City not found: " + propertyDto.getCityName());
                 return response;
             }
 
-            Area area = areaRepository.findById(propertyDto.getAreaId()).orElse(null);
+            // 4️⃣ Get Area
+            Area area = areaRepository.findByNameAndCity_Name(propertyDto.getAreaName(), propertyDto.getCityName())
+                    .orElse(null);
+
             if (area == null) {
                 response.setStatus(404);
-                response.setMessage("Area not found with ID: " + propertyDto.getAreaId());
-                response.setData(null);
+                response.setMessage("Area not found: " + propertyDto.getAreaName());
                 return response;
             }
 
-            // --------- Create Property Object ---------
+            // 5️⃣ Create Property
             Property property = new Property();
             property.setName(propertyDto.getName());
             property.setPropertyType(propertyDto.getPropertyType());
@@ -94,41 +93,43 @@ public class PropertyServiceImpl implements PropertyService {
             property.setNumberOfBathrooms(propertyDto.getNumberOfBathrooms());
             property.setNumberOfGuestAllowed(propertyDto.getNumberOfGuestAllowed());
 
+            // 6️⃣ Assign resolved entities
             property.setCountry(country);
             property.setState(state);
             property.setCity(city);
             property.setArea(area);
 
+            // 7️⃣ Save
             Property saved = propertyRepository.save(property);
 
-            // --------- Build Response DTO ---------
-            PropertyDto responseDto = new PropertyDto();
-            responseDto.setId(saved.getId());
-            responseDto.setName(saved.getName());
-            responseDto.setPropertyType(saved.getPropertyType());
-            responseDto.setDescription(saved.getDescription());
-            responseDto.setNumberOfBeds(saved.getNumberOfBeds());
-            responseDto.setNumberOfRooms(saved.getNumberOfRooms());
-            responseDto.setNumberOfBathrooms(saved.getNumberOfBathrooms());
-            responseDto.setNumberOfGuestAllowed(saved.getNumberOfGuestAllowed());
-            responseDto.setCountryId(country.getId());
-            responseDto.setStateId(state.getId());
-            responseDto.setCityId(city.getId());
-            responseDto.setAreaId(area.getId());
+            // 8️⃣ Prepare Response DTO
+            PropertyDto res = new PropertyDto();
+            res.setId(saved.getId());
+            res.setName(saved.getName());
+            res.setPropertyType(saved.getPropertyType());
+            res.setDescription(saved.getDescription());
+            res.setNumberOfBeds(saved.getNumberOfBeds());
+            res.setNumberOfRooms(saved.getNumberOfRooms());
+            res.setNumberOfBathrooms(saved.getNumberOfBathrooms());
+            res.setNumberOfGuestAllowed(saved.getNumberOfGuestAllowed());
 
-            // --------- Return Success APIResponse ---------
+            res.setCountryName(country.getName());
+            res.setStateName(state.getName());
+            res.setCityName(city.getName());
+            res.setAreaName(area.getName());
+
+            // Return response
             response.setStatus(200);
-            response.setMessage("Property created successfully!");
-            response.setData(responseDto);
+            response.setMessage("Property added successfully!");
+            response.setData(res);
+
             return response;
 
-        } catch (Exception ex) {
-
-            APIResponse<PropertyDto> errorResponse = new APIResponse<>();
-            errorResponse.setStatus(500);
-            errorResponse.setMessage("Internal Server Error: " + ex.getMessage());
-            errorResponse.setData(null);
-            return errorResponse;
+        } catch (Exception e) {
+            response.setStatus(500);
+            response.setMessage("Internal Server Error: " + e.getMessage());
+            response.setData(null);
+            return response;
         }
     }
 
@@ -193,6 +194,21 @@ public class PropertyServiceImpl implements PropertyService {
         dto.setPrimaryPhoto(primary);
 
 
+        // 4️⃣ Fetch rooms for this property
+        List<Rooms> rooms = roomsRepository.findByPropertyId(property.getId());
+
+        // 4️⃣ ✔ Fetch Rooms for this property
+        List<RoomResponseDto> roomDtos = rooms.stream().map(room -> {
+            RoomResponseDto r = new RoomResponseDto();
+            r.setId(room.getId());
+            r.setRoomType(room.getRoomType());
+            r.setBasePrice(room.getBasePrice());
+            return r;
+        }).toList();
+
+        dto.setRooms(roomDtos);
+
+
         response.setStatus(200);
         response.setMessage("Property fetched successfully!");
         response.setData(dto);
@@ -200,4 +216,12 @@ public class PropertyServiceImpl implements PropertyService {
 
 
     }
+
+
+
+
+
+
+
+
 }

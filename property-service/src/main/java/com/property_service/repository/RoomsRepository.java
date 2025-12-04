@@ -8,7 +8,7 @@ import java.util.List;
 public interface RoomsRepository extends JpaRepository<Rooms, Long> {
 
 
-    boolean existsByRoomTypeAndPropertyId(String roomType, long propertyId);
+   boolean existsByRoomTypeAndPropertyId(String roomType, long propertyId);
 
     List<Rooms> findByPropertyId(long propertyId);
 }

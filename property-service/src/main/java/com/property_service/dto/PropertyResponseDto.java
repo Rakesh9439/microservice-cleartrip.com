@@ -25,6 +25,10 @@ public class PropertyResponseDto {
     private String primaryPhoto;     // main display image
 
 
+    private List<RoomResponseDto> rooms;
+
+
+
     public Long getId() {
         return id;
     }
@@ -136,5 +140,14 @@ public class PropertyResponseDto {
 
     public void setPrimaryPhoto(String primaryPhoto) {
         this.primaryPhoto = primaryPhoto;
+    }
+
+
+    public List<RoomResponseDto> getRooms() {
+        return rooms;
+    }
+
+    public void setRooms(List<RoomResponseDto> rooms) {
+        this.rooms = rooms;
     }
 }

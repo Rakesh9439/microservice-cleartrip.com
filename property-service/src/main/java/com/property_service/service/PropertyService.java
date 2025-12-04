@@ -4,6 +4,8 @@ import com.property_service.dto.APIResponse;
 import com.property_service.dto.PropertyDto;
 import com.property_service.dto.PropertyResponseDto;
 
+import java.util.List;
+
 public interface PropertyService {
 
 
@@ -12,5 +14,8 @@ public interface PropertyService {
 
 
     APIResponse<PropertyResponseDto> findPropertyById(Long id);
+
+
+
 
 }
